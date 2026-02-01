@@ -1,0 +1,14 @@
+# Python Requirements for UAV Dual Camera Server (Raspberry Pi 5)
+# Install with: pip install -r requirements.txt --break-system-packages
+
+# Web server framework
+flask>=3.0.0
+flask-cors>=4.0.0
+
+# Computer vision and image processing
+opencv-python>=4.8.0
+numpy>=1.24.0
+
+# HT-301 Thermal Camera Library
+# Install separately with:
+# pip install git+https://github.com/stawel/ht301_hacklib.git --break-system-packages
