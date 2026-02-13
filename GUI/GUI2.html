@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Tactical Command & Control Dashboard</title>
+    
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#0df2f2",
+              "background-light": "#f5f8f8",
+              "background-dark": "#102222",
+              "charcoal": "#0a0a0a",
+            },
+            fontFamily: {
+              "display": ["Space Grotesk", "sans-serif"]
+            },
+          },
+        },
+      }
+    </script>
+
+    <style>
+        body { font-family: 'Space Grotesk', sans-serif; background-color: #0a0a0a; }
+        
+        /* Glassmorphism Panels */
+        .glass-panel {
+            background: rgba(16, 34, 34, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(13, 242, 242, 0.2);
+        }
+        
+        /* Tactical Compass Gradient */
+        .compass-gradient {
+            background: linear-gradient(90deg, transparent 0%, rgba(13, 242, 242, 0.1) 50%, transparent 100%);
+        }
+        
+        /* Scanline Overlay */
+        .scanline {
+            background: linear-gradient(to bottom, transparent 50%, rgba(13, 242, 242, 0.05) 50%);
+            background-size: 100% 4px;
+        }
+
+        /* Map Styling (Dark Mode Filter) */
+        #map {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            filter: grayscale(100%) invert(100%) contrast(120%) brightness(80%); /* Forces dark mode look on standard tiles */
+        }
+        
+        /* Scrollbars */
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(13, 242, 242, 0.05); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(13, 242, 242, 0.2); border-radius: 2px; }
+    </style>
+</head>
+
+<body class="bg-background-light dark:bg-background-dark text-white overflow-hidden h-screen font-display">
+
+<div id="map"></div>
+
+<div class="fixed inset-0 z-0 pointer-events-none scanline opacity-30"></div>
+
+<div class="relative z-10 flex flex-col h-full w-full">
+    
+    <header class="glass-panel h-14 flex items-center justify-between px-6 border-b border-primary/20">
+        <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-primary text-2xl">security</span>
+                <h1 class="font-bold tracking-widest text-sm uppercase">Tactical C2 <span class="text-primary/60">v4.2</span></h1>
+            </div>
+            <div class="h-4 w-px bg-primary/20 mx-2"></div>
+            <div class="flex items-center gap-4 text-[10px] font-medium tracking-tighter uppercase">
+                <div class="flex items-center gap-1.5">
+                    <span class="size-2 rounded-full bg-primary animate-pulse"></span>
+                    <span>Link: Active</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-[14px]">satellite_alt</span>
+                    <span>Sats: --</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="absolute left-1/2 -translate-x-1/2 top-0 h-full w-96 flex flex-col items-center justify-center overflow-hidden">
+            <div class="flex items-center gap-8 text-[10px] font-bold text-primary/40 uppercase tracking-[0.2em] w-max">
+                <span>W</span><span>285</span><span>300</span><span class="text-primary text-sm border-x border-primary/40 px-4 scale-110">NW 315°</span><span>330</span><span>345</span><span>N</span>
+            </div>
+            <div class="w-full h-px bg-primary/20 mt-1 compass-gradient"></div>
+        </div>
+
+        <div class="flex items-center gap-4">
+            <div class="flex items-center gap-3 pl-4 border-l border-primary/20">
+                <div class="text-right">
+                    <p class="text-[10px] font-bold leading-none">OPERATOR</p>
+                    <p class="text-[9px] text-primary/60">ID: ALPHA-01</p>
+                </div>
+                <div class="size-8 rounded-full border border-primary/40 bg-gray-800"></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 flex overflow-hidden p-4 gap-4">
+        
+        <aside class="w-72 flex flex-col gap-4">
+            <div class="glass-panel flex-1 rounded-xl p-4 flex flex-col gap-6 overflow-y-auto">
+                <div class="space-y-1">
+                    <h3 class="text-[10px] font-bold text-primary/60 uppercase tracking-widest">System Status</h3>
+                    <p class="text-xs font-medium">UAV-01 - Pixhawk v6X</p>
+                </div>
+                
+                <div class="grid gap-3">
+                    <div class="p-3 rounded-lg bg-primary/5 border border-primary/10">
+                        <div class="flex justify-between items-start mb-1">
+                            <span class="text-[9px] uppercase tracking-wider text-primary/80">Altitude (m)</span>
+                            <span class="material-symbols-outlined text-primary text-xs">height</span>
+                        </div>
+                        <p class="text-2xl font-bold tracking-tight">0.0<span class="text-xs font-normal text-primary/60 ml-1">MSL</span></p>
+                    </div>
+                    
+                    <div class="p-3 rounded-lg bg-primary/5 border border-primary/10">
+                        <div class="flex justify-between items-start mb-1">
+                            <span class="text-[9px] uppercase tracking-wider text-primary/80">Ground Speed</span>
+                            <span class="material-symbols-outlined text-primary text-xs">speed</span>
+                        </div>
+                        <p class="text-2xl font-bold tracking-tight">0.0<span class="text-xs font-normal text-primary/60 ml-1">m/s</span></p>
+                    </div>
+
+                    <div class="p-3 rounded-lg bg-primary/5 border border-primary/10">
+                        <div class="flex justify-between items-start mb-1">
+                            <span class="text-[9px] uppercase tracking-wider text-primary/80">Battery</span>
+                            <span class="material-symbols-outlined text-primary text-xs">electric_bolt</span>
+                        </div>
+                        <div class="flex items-end gap-2">
+                            <p class="text-2xl font-bold tracking-tight">--<span class="text-xs font-normal text-primary/60 ml-1">%</span></p>
+                            <p class="text-xs text-primary/60 pb-1">--V</p>
+                        </div>
+                    </div>
+
+                    <div class="p-3 rounded-lg bg-primary/5 border border-primary/10">
+                        <div class="flex justify-between items-start mb-1">
+                            <span class="text-[9px] uppercase tracking-wider text-primary/80">Coordinates</span>
+                            <span class="material-symbols-outlined text-primary text-xs">location_on</span>
+                        </div>
+                        <div class="font-mono text-[11px] space-y-0.5">
+                            <p>LAT: 37.5468 N</p>
+                            <p>LNG: 77.4503 W</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="glass-panel h-48 rounded-xl flex items-center justify-center">
+                 <p class="text-[10px] text-primary/60 uppercase">Signal Spectrum (Inactive)</p>
+             </div>
+        </aside>
+
+        <div class="flex-1 relative pointer-events-none">
+            <div class="absolute top-4 right-4 flex flex-col gap-2 pointer-events-auto">
+                <button onclick="map.zoomIn()" class="glass-panel size-10 rounded flex items-center justify-center hover:bg-primary/20 text-primary transition-colors">
+                    <span class="material-symbols-outlined">add</span>
+                </button>
+                <button onclick="map.zoomOut()" class="glass-panel size-10 rounded flex items-center justify-center hover:bg-primary/20 text-primary transition-colors">
+                    <span class="material-symbols-outlined">remove</span>
+                </button>
+            </div>
+            
+            <div class="absolute bottom-4 left-4 glass-panel px-4 py-2 rounded-lg flex items-center gap-4 pointer-events-auto">
+                <div class="flex flex-col">
+                    <span class="text-[9px] uppercase text-primary/60 font-bold">Location</span>
+                    <span class="text-xs font-medium">Engineering West Hall</span>
+                </div>
+            </div>
+        </div>
+
+        <aside class="w-[480px] flex flex-col gap-4">
+            
+            <div class="glass-panel flex-1 rounded-xl overflow-hidden relative border-2 border-primary/30 bg-black">
+                
+                <img id="hdStream" 
+                     class="w-full h-full object-cover" 
+                     src="http://172.20.10.2:8080/stream?topic=/webcam/image_raw&type=mjpeg&quality=60" 
+                     onerror="this.src='https://placehold.co/600x400/102222/0df2f2?text=NO+HD+SIGNAL'"
+                     alt="HD Feed">
+
+                <div class="absolute inset-0 pointer-events-none flex items-center justify-center opacity-40">
+                    <div class="w-48 h-px bg-primary"></div>
+                    <div class="h-48 w-px bg-primary"></div>
+                    <div class="absolute size-32 border border-primary/50 rounded-full"></div>
+                </div>
+
+                <div class="absolute top-3 left-3 flex flex-col gap-1">
+                    <div class="bg-black/40 backdrop-blur-md px-2 py-1 rounded text-[10px] flex items-center gap-2">
+                        <span class="size-2 rounded-full bg-red-500 animate-pulse"></span>
+                        LIVE
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-panel h-48 rounded-xl overflow-hidden relative border-2 border-red-600/30 bg-black">
+                <img id="thermalStream" 
+                     class="w-full h-full object-cover" 
+                     src="http://172.20.10.2:8080/stream?topic=/usbcam/image_raw&type=mjpeg&quality=60" 
+                     onerror="this.src='https://placehold.co/480x192/000000/red?text=NO+IR+SIGNAL'"
+                     alt="Thermal Feed">
+                
+                <div class="absolute top-3 left-3 flex items-center gap-2">
+                    <div class="bg-red-600 text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider">
+                        IR THERMAL
+                    </div>
+                    <div class="bg-black/40 backdrop-blur-md px-2 py-1 rounded text-[10px] flex items-center gap-2">
+                        <span class="size-2 rounded-full bg-red-500 animate-pulse"></span>
+                        LIVE
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+    </main>
+
+    <footer class="glass-panel h-16 flex items-center justify-between px-6 border-t border-primary/20">
+        <div class="flex items-center gap-4">
+            <span class="text-[10px] font-bold text-primary/60 uppercase tracking-widest">Flight Mode</span>
+            <div class="flex gap-1 p-1 bg-charcoal rounded-lg border border-primary/10">
+                <button class="px-4 py-1.5 text-xs font-bold rounded bg-primary text-charcoal uppercase shadow-[0_0_15px_#0df2f255]">Stabilize</button>
+            </div>
+        </div>
+        <div class="flex items-center gap-6">
+            <div class="h-8 w-px bg-primary/20"></div>
+            <div class="flex gap-3">
+                <button class="flex items-center gap-2 px-6 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold uppercase text-xs transition-all shadow-lg shadow-red-600/20">
+                    <span class="material-symbols-outlined text-sm">emergency_home</span>
+                    Kill Switch
+                </button>
+            </div>
+        </div>
+    </footer>
+</div>
+
+<script>
+    // Coordinates for Engineering West Hall, Richmond, VA
+    const westHall = [37.5468, -77.4503];
+
+    // Initialize map
+    const map = L.map('map', {
+        zoomControl: false, // We added custom buttons
+        attributionControl: false
+    }).setView(westHall, 18);
+
+    // Add Tiles (Standard OSM but filtered via CSS for Dark Mode)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19
+    }).addTo(map);
+
+    // Add Drone Marker (Static for now)
+    const droneMarker = L.circleMarker(westHall, {
+        radius: 10,
+        color: '#0df2f2',
+        fillColor: '#0df2f2',
+        fillOpacity: 0.5
+    }).addTo(map);
+
+    // Add 'Home' Marker
+    L.marker(westHall).addTo(map).bindPopup("Home: Engineering West Hall").openPopup();
+
+</script>
+
+</body>
+</html>

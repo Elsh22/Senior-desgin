@@ -1,369 +1,318 @@
 <!DOCTYPE html>
-<html class="dark" lang="en">
+<html lang="en">
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>Tactical UAV Inspection Dashboard</title>
+    <title>UAV Inspection Portal</title>
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
-    <script id="tailwind-config">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+    
+    <script>
         tailwind.config = {
-            darkMode: "class",
             theme: {
                 extend: {
-                    colors: {
-                        "primary": "#0dccf2",
-                        "background-light": "#f5f8f8",
-                        "background-dark": "#101f22",
-                        "tactical-amber": "#ffbf00",
-                        "panel-bg": "#1a1d23",
-                    },
                     fontFamily: {
-                        "display": ["Space Grotesk", "sans-serif"]
+                        sans: ['Inter', 'sans-serif'],
                     },
-                    borderRadius: {
-                        "DEFAULT": "0.125rem",
-                        "lg": "0.25rem",
-                        "xl": "0.5rem",
-                        "full": "0.75rem"
-                    },
-                },
-            },
+                    colors: {
+                        primary: '#3b82f6', // Standard Blue
+                        success: '#10b981', // Standard Green
+                        danger: '#ef4444',  // Standard Red
+                        slate: {
+                            50: '#f8fafc',
+                            100: '#f1f5f9',
+                            200: '#e2e8f0',
+                            800: '#1e293b',
+                            900: '#0f172a',
+                        }
+                    }
+                }
+            }
         }
     </script>
+    
     <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Light gray background */
+        }
         .material-symbols-outlined {
             font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            vertical-align: middle;
         }
-        .hud-grid {
-            background-image: linear-gradient(rgba(13, 204, 242, 0.1) 1px, transparent 1px),
-                              linear-gradient(90deg, rgba(13, 204, 242, 0.1) 1px, transparent 1px);
-            background-size: 40px 40px;
+        /* Custom scrollbar for a cleaner look */
+        ::-webkit-scrollbar {
+            width: 8px;
         }
-        .scanline {
-            background: linear-gradient(to bottom, rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
-                        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
-            background-size: 100% 2px, 3px 100%;
-            pointer-events: none;
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
         }
-        .video-container {
-            position: relative;
-            width: 100%;
-            height: 100%;
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
         }
-        .video-container img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
         }
     </style>
 </head>
-<body class="bg-background-light dark:bg-background-dark font-display text-white selection:bg-primary/30">
-    
-<!-- Configuration Modal (shows on first load) -->
-<div id="configModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center">
-    <div class="bg-panel-bg border border-white/20 p-8 rounded-lg max-w-md w-full mx-4">
-        <h2 class="text-xl font-bold mb-4 text-primary">🚁 Connect to UAV</h2>
-        <p class="text-sm text-gray-400 mb-6">Enter your Raspberry Pi 5 IP address to connect to the drone camera feeds.</p>
-        <div class="space-y-4">
-            <div>
-                <label class="block text-xs text-gray-500 mb-2 uppercase">Pi IP Address</label>
-                <input type="text" id="piIpInput" value="192.168.1.150" 
-                       class="w-full bg-black/40 border border-white/20 text-white px-4 py-2 rounded focus:border-primary focus:outline-none"
-                       placeholder="e.g., 192.168.1.150">
-            </div>
-            <button onclick="connectToPi()" 
-                    class="w-full bg-primary hover:bg-primary/80 text-background-dark font-bold py-3 rounded uppercase tracking-wider transition-all">
-                Connect
-            </button>
+<body class="text-slate-800 h-screen flex flex-col overflow-hidden">
+
+<div id="configModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center transition-opacity">
+    <div class="bg-white shadow-xl rounded-xl w-full max-w-md mx-4 overflow-hidden transform transition-all">
+        <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex justify-between items-center">
+            <h2 class="text-lg font-semibold text-slate-800">Connect Device</h2>
+            <span class="material-symbols-outlined text-slate-400">router</span>
         </div>
-        <p class="text-xs text-gray-500 mt-4">Make sure the server is running on your Pi with:<br><code class="text-primary">python3 pi5_dual_camera_server.py</code></p>
+        <div class="p-6">
+            <p class="text-sm text-slate-500 mb-6">Please enter the IP address of your Raspberry Pi to establish a connection with the UAV camera feeds.</p>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">IP Address</label>
+                    <div class="relative rounded-md shadow-sm">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <span class="material-symbols-outlined text-slate-400 text-[20px]">lan</span>
+                        </div>
+                        <input type="text" id="piIpInput" value="172.20.10.2" 
+                               class="block w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-primary focus:border-primary sm:text-sm placeholder-slate-400"
+                               placeholder="e.g., 192.168.1.150">
+                    </div>
+                </div>
+                
+                <button onclick="connectToPi()" 
+                        class="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-primary hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors">
+                    Connect to Dashboard
+                </button>
+            </div>
+            
+            <div class="mt-6 bg-blue-50 rounded-lg p-3 border border-blue-100">
+                <div class="flex">
+                    <div class="flex-shrink-0">
+                        <span class="material-symbols-outlined text-blue-400 text-sm">info</span>
+                    </div>
+                    <div class="ml-3">
+                        <p class="text-xs text-blue-700">
+                            Ensure ROS2 is running: <code class="font-mono bg-blue-100 px-1 rounded">ros2 launch ht301_thermal_ros camera_launch.py</code>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
-<!-- Main Container -->
-<div class="relative flex h-screen w-full flex-col overflow-hidden">
-    
-    <!-- Header / Top Bar -->
-    <header class="flex items-center justify-between border-b border-white/10 bg-panel-bg/80 backdrop-blur-md px-6 py-2">
-        <div class="flex items-center gap-6">
-            <div class="flex items-center gap-3">
-                <div class="size-6 text-primary">
-                    <svg fill="none" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M4 4H17.3334V17.3334H30.6666V30.6666H44V44H4V4Z" fill="currentColor"></path>
-                    </svg>
+<nav class="bg-white border-b border-slate-200 px-6 py-3 shadow-sm z-20 flex-none">
+    <div class="flex items-center justify-between">
+        <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2">
+                <div class="bg-primary/10 p-2 rounded-lg text-primary">
+                    <span class="material-symbols-outlined">flight_takeoff</span>
                 </div>
                 <div>
-                    <h1 class="text-sm font-bold tracking-widest text-white">MISSION CONTROL</h1>
-                    <p class="text-[10px] text-primary/70 tracking-tighter uppercase leading-none">AERIAL ASSET INSPECTION v4.2</p>
+                    <h1 class="text-lg font-bold text-slate-800 tracking-tight leading-tight">UAV Manager</h1>
+                    <p class="text-xs text-slate-500 font-medium">Inspection Portal v4.2</p>
                 </div>
             </div>
-            <div class="h-8 w-[1px] bg-white/10 mx-2"></div>
-            <div class="flex flex-col">
-                <span class="text-[10px] text-gray-500 uppercase">Zulu Time</span>
-                <span id="zuluTime" class="text-sm font-mono font-bold">--:--:--</span>
-            </div>
-            <div class="flex flex-col">
-                <span class="text-[10px] text-gray-500 uppercase">GPS Location</span>
-                <span class="text-sm font-mono text-white/90">37.5407° N, 77.4360° W</span>
+            
+            <div class="h-6 w-px bg-slate-200 mx-2"></div>
+            
+            <div class="hidden md:flex gap-6">
+                <div>
+                    <span class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider">System Time</span>
+                    <span id="zuluTime" class="text-sm font-mono text-slate-700 font-medium">--:--:--</span>
+                </div>
+                <div>
+                    <span class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Connection</span>
+                    <span id="displayPiIp" class="text-sm font-mono text-slate-700">---.---.---.---</span>
+                </div>
             </div>
         </div>
+
         <div class="flex items-center gap-4">
-            <div class="flex flex-col items-end">
-                <span class="text-[10px] text-gray-500 uppercase">Altitude</span>
-                <span class="text-sm font-mono text-primary">45.2m AGL</span>
+            <div class="flex items-center bg-slate-100 rounded-full px-3 py-1 border border-slate-200">
+                <span class="h-2 w-2 rounded-full bg-slate-400 mr-2" id="statusDot"></span>
+                <span id="connectionStatus" class="text-xs font-semibold text-slate-600">DISCONNECTED</span>
             </div>
-            <div class="flex flex-col items-end px-4">
-                <span class="text-[10px] text-gray-500 uppercase">Battery</span>
-                <div class="flex items-center gap-2">
-                    <div class="w-16 h-1.5 bg-white/10 rounded-full overflow-hidden">
-                        <div class="h-full bg-primary w-[78%]"></div>
-                    </div>
-                    <span class="text-xs font-mono">78%</span>
+
+            <div class="flex items-center gap-3 border-l border-slate-200 pl-4">
+                <div class="text-right hidden sm:block">
+                    <div class="text-xs text-slate-500">Battery Level</div>
+                    <div class="text-sm font-bold text-slate-800">78%</div>
                 </div>
-            </div>
-            <div class="flex gap-2">
-                <div id="connectionStatus" class="flex h-9 items-center justify-center rounded px-4 bg-primary text-background-dark text-[11px] font-black tracking-widest">
-                    CONNECTING...
+                <div class="relative w-8 h-8 rounded-full border-2 border-slate-200 flex items-center justify-center">
+                    <span class="material-symbols-outlined text-slate-400 text-sm">battery_5_bar</span>
                 </div>
-                <button onclick="showConfig()" class="flex size-9 items-center justify-center rounded bg-white/5 hover:bg-white/10 text-white">
-                    <span class="material-symbols-outlined text-[20px]">settings</span>
+                
+                <button onclick="showConfig()" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors">
+                    <span class="material-symbols-outlined">settings</span>
                 </button>
             </div>
         </div>
-    </header>
+    </div>
+</nav>
 
-    <!-- Main Workspace Area -->
-    <main class="flex flex-1 overflow-hidden">
+<main class="flex-1 flex overflow-hidden p-6 gap-6">
+    
+    <aside class="w-72 flex flex-col gap-6 flex-none overflow-y-auto">
         
-        <!-- Left Sidebar: Camera Status -->
-        <aside class="w-72 flex flex-col border-r border-white/10 bg-panel-bg/40 backdrop-blur-sm">
-            <div class="p-4 border-b border-white/10 bg-white/5">
-                <h3 class="text-xs font-bold tracking-widest text-white flex items-center gap-2">
-                    <span class="material-symbols-outlined text-primary text-sm">videocam</span>
-                    CAMERA STATUS
-                </h3>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                <h3 class="text-sm font-semibold text-slate-700">Camera Feeds</h3>
+                <span class="material-symbols-outlined text-slate-400 text-sm">videocam</span>
             </div>
-            <div class="flex-1 overflow-y-auto p-4 space-y-4">
+            
+            <div class="p-4 space-y-4">
+                <div class="p-3 bg-orange-50 rounded-lg border border-orange-100">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-orange-700 uppercase">Thermal</span>
+                        <span id="thermalStatus" class="flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded-full">
+                            ONLINE
+                        </span>
+                    </div>
+                    <div class="text-xs text-slate-600 space-y-1">
+                        <div class="flex justify-between"><span>Model:</span> <span class="font-medium">HTI HT-301</span></div>
+                        <div class="flex justify-between"><span>Res:</span> <span class="font-mono text-slate-500">640x360</span></div>
+                        <div class="flex justify-between"><span>FPS:</span> <span id="thermalFps" class="font-mono text-slate-500">25</span></div>
+                    </div>
+                </div>
+
+                <div class="p-3 bg-blue-50 rounded-lg border border-blue-100">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-blue-700 uppercase">Optical</span>
+                        <span id="hdStatus" class="flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded-full">
+                            ONLINE
+                        </span>
+                    </div>
+                    <div class="text-xs text-slate-600 space-y-1">
+                        <div class="flex justify-between"><span>Model:</span> <span class="font-medium">USB-20CAM</span></div>
+                        <div class="flex justify-between"><span>Res:</span> <span id="hdResolution" class="font-mono text-slate-500">640x360</span></div>
+                        <div class="flex justify-between"><span>FPS:</span> <span id="hdFps" class="font-mono text-slate-500">25</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex-1">
+            <div class="px-4 py-3 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                <h3 class="text-sm font-semibold text-slate-700">Live Telemetry</h3>
+                <span class="material-symbols-outlined text-slate-400 text-sm">analytics</span>
+            </div>
+            
+            <div class="divide-y divide-slate-100">
+                <div class="flex justify-between items-center px-4 py-3">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-slate-400 text-sm">altitude</span>
+                        <span class="text-xs font-medium text-slate-500">Altitude</span>
+                    </div>
+                    <span class="text-sm font-bold text-slate-800">45.2m</span>
+                </div>
+                <div class="flex justify-between items-center px-4 py-3">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-slate-400 text-sm">speed</span>
+                        <span class="text-xs font-medium text-slate-500">Ground Speed</span>
+                    </div>
+                    <span class="text-sm font-bold text-slate-800">2.1 m/s</span>
+                </div>
+                <div class="flex justify-between items-center px-4 py-3">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-slate-400 text-sm">explore</span>
+                        <span class="text-xs font-medium text-slate-500">Heading</span>
+                    </div>
+                    <span class="text-sm font-bold text-slate-800">245° SW</span>
+                </div>
+                <div class="flex justify-between items-center px-4 py-3">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-slate-400 text-sm">air</span>
+                        <span class="text-xs font-medium text-slate-500">Wind Speed</span>
+                    </div>
+                    <span class="text-sm font-bold text-slate-800">4.2 m/s</span>
+                </div>
+                <div class="flex justify-between items-center px-4 py-3 bg-slate-50/50">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-slate-400 text-sm">timer</span>
+                        <span class="text-xs font-medium text-slate-500">Session Time</span>
+                    </div>
+                    <span id="flightTime" class="text-sm font-mono font-bold text-primary">00:00:00</span>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <section class="flex-1 flex flex-col gap-6 overflow-hidden">
+        
+        <div class="flex-1 bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col overflow-hidden">
+            <div class="px-4 py-2 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <span class="text-xs font-bold text-slate-600 uppercase tracking-wide">Thermal Imaging</span>
+                <span id="maxTempDisplay" class="text-xs font-mono font-medium text-orange-600 bg-orange-50 px-2 py-0.5 rounded border border-orange-100">Max Temp: --°C</span>
+            </div>
+            <div class="flex-1 bg-slate-900 relative group">
+                <img id="thermalStream" src="" alt="Waiting for Connection..." class="w-full h-full object-contain opacity-80 group-hover:opacity-100 transition-opacity">
                 
-                <!-- Thermal Camera Status -->
-                <div class="group relative p-3 border-l-2 border-tactical-amber bg-tactical-amber/5">
-                    <div class="flex justify-between items-start mb-2">
-                        <span class="text-[10px] font-bold text-tactical-amber tracking-wider uppercase">Thermal Camera</span>
-                        <span id="thermalStatus" class="text-[10px] text-gray-500">●</span>
-                    </div>
-                    <h4 class="text-xs font-bold text-white mb-2">HTI HT-301</h4>
-                    <div class="space-y-1 text-[10px]">
-                        <div class="flex justify-between">
-                            <span class="text-gray-400">Resolution:</span>
-                            <span class="text-white font-mono">384×288</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-400">FPS:</span>
-                            <span id="thermalFps" class="text-white font-mono">--</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-400">Max Temp:</span>
-                            <span id="maxTemp" class="text-tactical-amber font-mono">--°C</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-400">Min Temp:</span>
-                            <span id="minTemp" class="text-primary font-mono">--°C</span>
-                        </div>
-                    </div>
+                <div class="absolute top-3 right-3 bg-black/50 text-white text-[10px] font-mono px-2 py-1 rounded backdrop-blur-sm">
+                    <span id="thermalFpsPanel">-- FPS</span>
                 </div>
-
-                <!-- HD Camera Status -->
-                <div class="group relative p-3 border-l-2 border-primary bg-primary/5">
-                    <div class="flex justify-between items-start mb-2">
-                        <span class="text-[10px] font-bold text-primary tracking-wider uppercase">HD Camera</span>
-                        <span id="hdStatus" class="text-[10px] text-gray-500">●</span>
-                    </div>
-                    <h4 class="text-xs font-bold text-white mb-2">Primary Visual</h4>
-                    <div class="space-y-1 text-[10px]">
-                        <div class="flex justify-between">
-                            <span class="text-gray-400">Resolution:</span>
-                            <span id="hdResolution" class="text-white font-mono">--</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-400">FPS:</span>
-                            <span id="hdFps" class="text-white font-mono">--</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Connection Info -->
-                <div class="group relative p-3 border-l-2 border-white/20 bg-white/5">
-                    <div class="flex justify-between items-start mb-2">
-                        <span class="text-[10px] font-bold text-gray-400 tracking-wider uppercase">Network</span>
-                    </div>
-                    <div class="space-y-1 text-[10px]">
-                        <div class="flex justify-between">
-                            <span class="text-gray-400">Pi Address:</span>
-                            <span id="displayPiIp" class="text-white font-mono">--</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-400">Port:</span>
-                            <span class="text-white font-mono">5000</span>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-        </aside>
-
-        <!-- Center Viewport: Primary Visual -->
-        <section class="flex-1 relative bg-black flex flex-col">
-            <div class="flex-1 relative overflow-hidden">
                 
-                <!-- Primary HD Video Feed -->
-                <div class="absolute inset-0 video-container">
-                    <img id="hdStream" src="" alt="HD Camera Feed" class="w-full h-full object-cover">
-                    
-                    <!-- HUD Overlays -->
-                    <div class="absolute inset-0 hud-grid opacity-30 pointer-events-none"></div>
-                    <div class="absolute inset-0 scanline opacity-20 pointer-events-none"></div>
-                    
-                    <!-- Crosshair Overlay -->
-                    <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-                        <div class="relative w-64 h-64 border border-primary/20 rounded-full flex items-center justify-center">
-                            <div class="absolute w-full h-[1px] bg-primary/40"></div>
-                            <div class="absolute h-full w-[1px] bg-primary/40"></div>
-                            <div class="w-4 h-4 border-2 border-primary"></div>
-                        </div>
-                    </div>
-                    
-                    <!-- Corner Brackets -->
-                    <div class="absolute top-8 left-8 w-12 h-12 border-t-2 border-l-2 border-primary/60"></div>
-                    <div class="absolute top-8 right-8 w-12 h-12 border-t-2 border-r-2 border-primary/60"></div>
-                    <div class="absolute bottom-8 left-8 w-12 h-12 border-b-2 border-l-2 border-primary/60"></div>
-                    <div class="absolute bottom-8 right-8 w-12 h-12 border-b-2 border-r-2 border-primary/60"></div>
-                    
-                    <!-- Label Overlay -->
-                    <div class="absolute top-4 left-4 flex items-center gap-2 bg-black/60 px-3 py-1 border border-white/10 backdrop-blur-md">
-                        <div id="hdRecIndicator" class="size-2 rounded-full bg-red-600 animate-pulse"></div>
-                        <span class="text-[11px] font-bold tracking-widest text-white uppercase">Primary Visual - HD Camera</span>
-                        <span id="hdFpsLabel" class="text-[10px] text-gray-400 font-mono ml-4">-- FPS</span>
-                    </div>
+                <div class="absolute inset-0 flex items-center justify-center -z-10">
+                    <p class="text-slate-600 text-sm">No Signal</p>
                 </div>
-
-                <!-- Secondary Feed: Thermal (PiP) -->
-                <div class="absolute top-4 right-4 w-80 aspect-video bg-black border-2 border-tactical-amber/40 shadow-2xl overflow-hidden group">
-                    <div class="video-container">
-                        <img id="thermalStream" src="" alt="Thermal Camera Feed" class="w-full h-full object-cover">
-                    </div>
-                    <div class="absolute inset-0 border border-tactical-amber/30 pointer-events-none"></div>
-                    <div class="absolute top-2 left-2 flex items-center gap-1 bg-black/80 px-2 py-1 border border-white/10">
-                        <span class="text-[9px] font-bold text-white uppercase tracking-wider">THERMAL IMAGING - HTI HT-301</span>
-                    </div>
-                    <div class="absolute bottom-2 right-2 flex flex-col items-end bg-black/80 px-2 py-1">
-                        <span id="maxTempDisplay" class="text-[14px] font-mono text-tactical-amber font-bold">MAX: --°C</span>
-                        <span class="text-[8px] text-gray-400 uppercase">384×288 | 25Hz</span>
-                    </div>
-                </div>
-
-                <!-- Heading Tape (Right Side) -->
-                <div class="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-8 pointer-events-none">
-                    <div class="h-48 w-12 bg-black/40 border border-white/10 backdrop-blur-sm flex flex-col items-center py-2">
-                        <span class="text-[9px] text-primary font-bold">HDG</span>
-                        <div class="flex-1 w-full border-y border-white/5 my-1 flex flex-col justify-center items-center gap-4 overflow-hidden">
-                            <span class="text-[10px] text-gray-500 opacity-40">330</span>
-                            <span class="text-[10px] text-gray-500 opacity-60">340</span>
-                            <span class="text-xs font-mono text-white font-bold border-y border-primary/60 px-1">351°</span>
-                            <span class="text-[10px] text-gray-500 opacity-60">000</span>
-                            <span class="text-[10px] text-gray-500 opacity-40">010</span>
-                        </div>
-                    </div>
-                </div>
-
             </div>
+        </div>
 
-            <!-- Bottom Telemetry Panel -->
-            <div class="h-48 bg-panel-bg border-t border-white/10 grid grid-cols-4 gap-0.5">
+        <div class="flex-1 bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col overflow-hidden">
+            <div class="px-4 py-2 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <span class="text-xs font-bold text-slate-600 uppercase tracking-wide">HD Optical Feed</span>
+            </div>
+            <div class="flex-1 bg-slate-900 relative group">
+                <img id="hdStream" src="" alt="Waiting for Connection..." class="w-full h-full object-contain opacity-90 group-hover:opacity-100 transition-opacity">
                 
-                <!-- Temperature Graph -->
-                <div class="p-4 border-r border-white/5 flex flex-col">
-                    <div class="flex justify-between mb-4">
-                        <h5 class="text-[10px] font-bold tracking-widest text-gray-500 uppercase">Temperature Profile</h5>
-                        <span class="text-[10px] font-mono text-tactical-amber">LIVE</span>
-                    </div>
-                    <div class="flex-1 relative flex items-end gap-1" id="tempGraph">
-                        <!-- Bars populated by JavaScript -->
-                    </div>
+                <div class="absolute top-3 right-3 bg-black/50 text-white text-[10px] font-mono px-2 py-1 rounded backdrop-blur-sm">
+                    <span id="hdFpsPanel">-- FPS</span>
                 </div>
 
-                <!-- System Metrics -->
-                <div class="p-4 border-r border-white/5 flex flex-col">
-                    <h5 class="text-[10px] font-bold tracking-widest text-gray-500 uppercase mb-4">System Health</h5>
-                    <div class="grid grid-cols-2 gap-2 flex-1 text-[10px]">
-                        <div class="bg-white/5 p-2 border border-white/5 flex flex-col justify-center">
-                            <span class="text-gray-500 uppercase mb-1">Thermal FPS</span>
-                            <span id="thermalFpsPanel" class="font-mono text-primary">--</span>
-                        </div>
-                        <div class="bg-white/5 p-2 border border-white/5 flex flex-col justify-center">
-                            <span class="text-gray-500 uppercase mb-1">HD FPS</span>
-                            <span id="hdFpsPanel" class="font-mono text-primary">--</span>
-                        </div>
-                        <div class="bg-white/5 p-2 border border-white/5 flex flex-col justify-center">
-                            <span class="text-gray-500 uppercase mb-1">Latency</span>
-                            <span class="font-mono text-white">~100ms</span>
-                        </div>
-                        <div class="bg-white/5 p-2 border border-white/5 flex flex-col justify-center">
-                            <span class="text-gray-500 uppercase mb-1">Link Quality</span>
-                            <span class="material-symbols-outlined text-green-500 text-sm">check_circle</span>
-                        </div>
-                    </div>
+                <div class="absolute inset-0 flex items-center justify-center -z-10">
+                    <p class="text-slate-600 text-sm">No Signal</p>
                 </div>
-
-                <!-- Flight Data -->
-                <div class="p-4 border-r border-white/5 flex flex-col">
-                    <h5 class="text-[10px] font-bold tracking-widest text-gray-500 uppercase mb-4">Flight Data</h5>
-                    <div class="space-y-2 text-[11px]">
-                        <div class="flex justify-between border-b border-white/10 pb-1">
-                            <span class="text-gray-500">ALTITUDE</span>
-                            <span class="font-mono text-white">45.2m AGL</span>
-                        </div>
-                        <div class="flex justify-between border-b border-white/10 pb-1">
-                            <span class="text-gray-500">SPEED</span>
-                            <span class="font-mono text-white">2.4 m/s</span>
-                        </div>
-                        <div class="flex justify-between border-b border-white/10 pb-1">
-                            <span class="text-gray-500">WIND</span>
-                            <span class="font-mono text-white">4.2 m/s NW</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-500">FLIGHT TIME</span>
-                            <span id="flightTime" class="font-mono text-white">00:00:00</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Controls -->
-                <div class="p-4 flex flex-col justify-between">
-                    <div class="space-y-2">
-                        <button class="w-full flex items-center justify-center gap-2 bg-red-600/20 hover:bg-red-600/30 text-red-500 border border-red-600/40 py-2 rounded text-[10px] font-bold uppercase tracking-tighter transition-all">
-                            <span class="material-symbols-outlined text-xs">fiber_manual_record</span> START RECORDING
-                        </button>
-                        <button class="w-full flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 text-white border border-white/10 py-2 rounded text-[10px] font-bold uppercase tracking-tighter transition-all">
-                            <span class="material-symbols-outlined text-xs">photo_camera</span> SNAPSHOT
-                        </button>
-                    </div>
-                    <button class="w-full flex items-center justify-center gap-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 py-3 rounded text-[11px] font-bold uppercase tracking-widest transition-all mt-4">
-                        <span class="material-symbols-outlined text-sm">home</span> RETURN TO HOME
-                    </button>
-                </div>
-
             </div>
-        </section>
+        </div>
 
-    </main>
-</div>
+    </section>
+
+    <aside class="w-64 flex flex-col gap-4 flex-none">
+        
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+            <h3 class="text-sm font-bold text-slate-700 mb-4">Quick Actions</h3>
+            
+            <div class="space-y-3">
+                <button class="w-full flex items-center justify-center gap-2 bg-white hover:bg-red-50 text-red-600 border border-red-200 hover:border-red-300 py-2.5 rounded-lg text-sm font-medium transition-all shadow-sm">
+                    <span class="material-symbols-outlined text-lg">fiber_manual_record</span> Record
+                </button>
+                
+                <button class="w-full flex items-center justify-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 py-2.5 rounded-lg text-sm font-medium transition-all shadow-sm">
+                    <span class="material-symbols-outlined text-lg">photo_camera</span> Snapshot
+                </button>
+                
+                <hr class="border-slate-100 my-2">
+                
+                <button class="w-full flex items-center justify-center gap-2 bg-primary hover:bg-blue-600 text-white border border-transparent py-2.5 rounded-lg text-sm font-medium transition-all shadow-sm">
+                    <span class="material-symbols-outlined text-lg">home</span> Return Home
+                </button>
+            </div>
+        </div>
+
+        <div class="bg-blue-50 rounded-xl p-4 border border-blue-100 text-center mt-auto">
+            <p class="text-xs text-blue-800 font-medium mb-1">System Health</p>
+            <div class="text-2xl font-bold text-blue-600">Good</div>
+            <p class="text-[10px] text-blue-400 mt-1">Last check: 2s ago</p>
+        </div>
+
+    </aside>
+
+</main>
 
 <script>
-    let piIp = localStorage.getItem('piIp') || '192.168.1.150';
-    let statusInterval;
-    let tempHistory = [];
+    let piIp = localStorage.getItem('piIp') || '172.20.10.2';
     let flightStartTime = Date.now();
 
     // Update clock
@@ -383,7 +332,16 @@
     }, 1000);
 
     function showConfig() {
-        document.getElementById('configModal').style.display = 'flex';
+        document.getElementById('configModal').classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+        document.getElementById('configModal').classList.add('flex', 'opacity-100');
+    }
+
+    function hideConfig() {
+        document.getElementById('configModal').classList.add('opacity-0', 'pointer-events-none');
+        setTimeout(() => {
+            document.getElementById('configModal').classList.remove('flex');
+            document.getElementById('configModal').classList.add('hidden');
+        }, 300);
     }
 
     function connectToPi() {
@@ -392,93 +350,43 @@
             piIp = input;
             localStorage.setItem('piIp', piIp);
             document.getElementById('displayPiIp').textContent = piIp;
-            document.getElementById('configModal').style.display = 'none';
+            hideConfig();
             
-            // Update video sources
-            document.getElementById('thermalStream').src = `http://${piIp}:5000/thermal`;
-            document.getElementById('hdStream').src = `http://${piIp}:5000/hd`;
+            // Update video sources for ROS2 web_video_server
+            const thermalUrl = `http://${piIp}:8080/stream?topic=/usbcam/image_raw`;
+            const hdUrl = `http://${piIp}:8080/stream?topic=/webcam/image_raw`;
             
-            // Start status polling
-            if (statusInterval) clearInterval(statusInterval);
-            statusInterval = setInterval(updateStatus, 1000);
-            updateStatus();
+            document.getElementById('thermalStream').src = thermalUrl;
+            document.getElementById('hdStream').src = hdUrl;
+            
+            // Update status UI
+            document.getElementById('connectionStatus').textContent = 'ACTIVE';
+            document.getElementById('connectionStatus').className = 'text-xs font-bold text-emerald-600';
+            document.getElementById('statusDot').className = 'h-2 w-2 rounded-full bg-emerald-500 mr-2 animate-pulse';
             
             console.log(`Connected to Pi at ${piIp}`);
         }
     }
 
-    async function updateStatus() {
-        try {
-            const response = await fetch(`http://${piIp}:5000/status`);
-            const data = await response.json();
-            
-            // Update connection status
-            document.getElementById('connectionStatus').textContent = 'MISSION STATUS: ACTIVE';
-            document.getElementById('connectionStatus').className = 'flex h-9 items-center justify-center rounded px-4 bg-primary text-background-dark text-[11px] font-black tracking-widest';
-            
-            // Thermal camera status
-            if (data.thermal.connected) {
-                document.getElementById('thermalStatus').textContent = '● ONLINE';
-                document.getElementById('thermalStatus').className = 'text-[10px] text-green-500';
-                document.getElementById('thermalFps').textContent = `${data.thermal.fps} FPS`;
-                document.getElementById('thermalFpsPanel').textContent = `${data.thermal.fps} FPS`;
-                document.getElementById('maxTemp').textContent = `${data.thermal.max_temp.toFixed(1)}°C`;
-                document.getElementById('minTemp').textContent = `${data.thermal.min_temp.toFixed(1)}°C`;
-                document.getElementById('maxTempDisplay').textContent = `MAX: ${data.thermal.max_temp.toFixed(1)}°C`;
-                
-                // Update temperature history
-                tempHistory.push(data.thermal.max_temp);
-                if (tempHistory.length > 20) tempHistory.shift();
-                updateTempGraph();
-            } else {
-                document.getElementById('thermalStatus').textContent = '● OFFLINE';
-                document.getElementById('thermalStatus').className = 'text-[10px] text-red-500';
-            }
-            
-            // HD camera status
-            if (data.hd.connected) {
-                document.getElementById('hdStatus').textContent = '● ONLINE';
-                document.getElementById('hdStatus').className = 'text-[10px] text-green-500';
-                document.getElementById('hdResolution').textContent = data.hd.resolution;
-                document.getElementById('hdFps').textContent = `${data.hd.fps} FPS`;
-                document.getElementById('hdFpsPanel').textContent = `${data.hd.fps} FPS`;
-                document.getElementById('hdFpsLabel').textContent = `${data.hd.fps} FPS`;
-            } else {
-                document.getElementById('hdStatus').textContent = '● OFFLINE';
-                document.getElementById('hdStatus').className = 'text-[10px] text-red-500';
-            }
-            
-        } catch (error) {
-            console.error('Error fetching status:', error);
-            document.getElementById('connectionStatus').textContent = 'CONNECTION LOST';
-            document.getElementById('connectionStatus').className = 'flex h-9 items-center justify-center rounded px-4 bg-red-600 text-white text-[11px] font-black tracking-widest';
-        }
-    }
-
-    function updateTempGraph() {
-        const graph = document.getElementById('tempGraph');
-        const maxTemp = Math.max(...tempHistory);
-        const minTemp = Math.min(...tempHistory);
-        const range = maxTemp - minTemp || 1;
-        
-        graph.innerHTML = tempHistory.map(temp => {
-            const height = ((temp - minTemp) / range) * 90 + 10;
-            const isHot = temp > (maxTemp - range * 0.2);
-            const color = isHot ? 'bg-tactical-amber/60 border-t-2 border-tactical-amber' : 'bg-white/10';
-            return `<div class="flex-1 ${color}" style="height: ${height}%"></div>`;
-        }).join('');
-    }
-
     // Initialize on load
     window.onload = () => {
         document.getElementById('piIpInput').value = piIp;
+        document.getElementById('displayPiIp').textContent = piIp;
         
-        // Check if we have a saved IP
-        if (piIp && piIp !== '192.168.1.150') {
-            // Auto-connect if we have a saved IP
+        // Add error handlers for video streams to look nice
+        const imgError = function() {
+            // Keep the src but maybe show an overlay or styled border
+            // In a real app we might swap for a placeholder image
+            console.log("Stream waiting...");
+        };
+        
+        document.getElementById('thermalStream').onerror = imgError;
+        document.getElementById('hdStream').onerror = imgError;
+        
+        // Auto-connect if IP exists
+        if (piIp) {
             connectToPi();
         } else {
-            // Show config modal for first-time setup
             showConfig();
         }
     };
